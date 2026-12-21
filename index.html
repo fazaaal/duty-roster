@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duty plan editor</title>
+<meta name="claude:search" content="A weekly duty plan editor, styled like an Excel spreadsheet or a modern card layout, in light or dark mode, for medical officers: drag colour-coded doctor names into morning, evening and night shift rows, OFF and leave categories for each day from Sunday to Saturday. It gives a day off automatically after a night shift, counts each doctor's two weekly days off and saves the rota in the browser. Looks like a printed hospital duty roster or shift rota table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e4edf7);--mute:light-dark(#54667d,#93a6bd);
+--band:light-dark(#4fb3e8,#123552);--bandink:light-dark(#10223a,#e4edf7);
+--line:light-dark(#c9d6e2,#29405a);--head:light-dark(#e3ebf2,#15283d);--soft:light-dark(#f2f7fb,#10203a);
+--night:light-dark(#eceefa,#141b3b);--panel:light-dark(#fff,#0f1f33);
+--accent:#ff7a1a;--bad:#e5484d;--good:light-dark(#1d7a4c,#5ccf92)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;min-height:44px;padding:0 14px;font-weight:500}
+button:hover{border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--accent);border-color:var(--accent);color:#1a0d00;font-weight:600}
+button.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=text],input[type=number]{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel);width:100%}
+.scroll{overflow-x:auto}
+
+/* top band */
+header{background:var(--band);color:var(--bandink);padding:18px 16px 16px}
+.wrap{max-width:1400px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(26px,4vw,40px);font-weight:700}
+.top p{margin:4px 0 0;font-size:15px}
+.nav,.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header button{background:light-dark(#ffffffd9,#0b1726cc);border-color:transparent}
+header button:hover{border-color:var(--bandink)}
+.acts{margin-top:14px}
+
+main{max-width:1400px;margin:0 auto;padding:16px;display:grid;grid-template-columns:270px minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:1400px){main{grid-template-columns:minmax(0,1fr)}}
+
+/* doctors panel */
+aside{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--soft);position:sticky;top:12px}
+aside h2{font-size:22px;margin-bottom:4px}
+aside .hint{font-size:13px;color:var(--mute);margin:0 0 10px}
+#docs{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+#docs li{display:flex;align-items:center;gap:6px}
+#docs .chip{flex:1;min-height:40px;font-size:15px}
+.badge{font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap;border:1px solid currentColor}
+.badge.ok{color:var(--good)}.badge.low{color:var(--accent)}.badge.hi{color:var(--bad)}
+.ed{min-height:40px;width:40px;padding:0;display:grid;place-items:center;border-radius:10px}
+.add{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.sw{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sw button{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;border:2px solid transparent;background:var(--c)}
+.sw button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg) inset}
+.sw input[type=color]{width:34px;height:34px;border:0;padding:0;background:none;cursor:pointer}
+aside.drop{outline:3px dashed var(--bad);outline-offset:-3px}
+aside .trash{display:none;margin:0 0 10px;padding:10px;border-radius:10px;background:var(--bad);color:#fff;font-weight:600;text-align:center}
+body.dragcell aside .trash{display:block}
+
+/* chips */
+.chip{--c:#888;--t:#fff;display:flex;align-items:center;gap:4px;background:var(--c);color:var(--t);border:0;border-radius:8px;padding:3px 6px 3px 9px;font-size:14px;font-weight:600;line-height:1.25;min-height:32px;text-align:start;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.chip .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .x{min-height:26px;width:26px;padding:0;border:0;border-radius:6px;background:transparent;color:inherit;font-size:17px;line-height:1;display:grid;place-items:center;flex:none}
+.chip .x:hover{background:#0002}
+.chip.auto{background:repeating-linear-gradient(135deg,var(--c) 0 6px,color-mix(in srgb,var(--c) 70%,var(--bg)) 6px 12px);cursor:default;padding-inline-end:9px}
+.chip.auto svg{flex:none}
+.chip.armed{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--accent)}
+.ghost{position:fixed;left:0;top:0;z-index:100;pointer-events:none;width:180px;box-shadow:0 10px 24px #0005;opacity:.95}
+body.dragging,body.dragging *{cursor:grabbing!important}
+
+/* status line */
+.status{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.status p{margin:0;font-weight:500}
+.status .warn{color:var(--accent)}
+.note{font-size:13px;color:var(--mute);margin:0 0 10px}
+.note button{min-height:auto;padding:0;border:0;background:none;text-decoration:underline;color:inherit;font-size:13px}
+
+/* sheet */
+table.sheet{border-collapse:collapse;width:100%;min-width:1080px;table-layout:fixed;font-size:14px}
+.sheet th,.sheet td{border:1px solid var(--line);padding:4px}
+.sheet thead th{background:var(--head);font-family:Outfit,Inter,sans-serif;font-weight:600}
+.sheet .t1 input,.sheet .t2{font-family:Outfit,Inter,sans-serif;font-weight:600;text-align:center}
+.sheet .t1 input{font-size:19px;border:0;background:transparent;text-transform:uppercase;min-height:40px}
+.sheet .t1 input:hover{background:var(--soft)}
+.sheet .t2{font-size:16px;background:var(--bg)!important}
+.sheet .dn{font-size:15px;text-transform:uppercase;letter-spacing:.02em}
+.sheet .dd{font-weight:500;font-size:14px}
+.sheet .today{background:color-mix(in srgb,var(--accent) 22%,var(--head))}
+.sheet .grp th{background:var(--head);font-family:Outfit,Inter,sans-serif;font-size:16px;font-weight:600;padding:7px}
+.sheet .grp.n th{background:color-mix(in srgb,#5b63c9 20%,var(--head))}
+.sheet tbody th{background:var(--head);font-weight:600;font-size:14px}
+.sheet td{vertical-align:top;height:44px;background:var(--bg)}
+.sheet tbody th input.rn{border:0;background:transparent;font-weight:600;font-size:14px;text-align:center;min-height:36px;padding:0 4px;border-radius:6px}
+.sheet tbody th input.rn:hover{background:var(--soft)}
+[data-design=excel] .sheet tbody th input.rn{font-weight:700;border-radius:0;min-height:26px}
+.sheet tr.n td{background:var(--night)}
+.sheet tr.o td{background:var(--soft)}
+.sheet td>div{display:grid;gap:3px}
+.sheet td.over{outline:3px solid var(--accent);outline-offset:-3px;background:color-mix(in srgb,var(--accent) 14%,var(--bg))}
+body.arming .sheet td{cursor:copy}
+body.arming .sheet td:hover{outline:2px dashed var(--accent);outline-offset:-2px}
+.sign{display:grid;justify-content:end;gap:6px;margin-top:12px}
+.sign label{display:flex;gap:8px;align-items:center;font-weight:600;font-family:Outfit,Inter,sans-serif}
+.sign input{width:240px}
+
+/* modal + toast */
+#modal{position:fixed;inset:0;background:#0008;display:none;place-items:center;padding:16px;z-index:200}
+#modal.on{display:grid}
+#modal .box{background:var(--bg);color:var(--ink);border-radius:16px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 50px #0006}
+#modal h3{font-size:24px;margin-bottom:10px}
+#modal .btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:16px}
+#modal label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
+#modal textarea{width:100%;height:220px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--panel);color:var(--ink)}
+.gset{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
+.gset .r{display:flex;gap:6px;margin-top:6px;align-items:center}
+.gset .r input{flex:1}
+.gset .r input.nd{flex:none;width:72px}
+.aset{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
+[data-design=excel] .aset{border-radius:0}
+.ahead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.muted{color:var(--mute);font-size:14px}
+#modal h4{font-size:17px;margin:16px 0 4px;font-family:Outfit,Inter,sans-serif}
+[data-design=excel] #modal h4{font-family:inherit}
+.step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.step button{border:0;border-radius:0;width:44px;font-size:20px;padding:0}
+.step output{min-width:36px;text-align:center;font-weight:700;font-size:18px}
+.tog{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.tog button{min-height:36px;border-radius:99px;font-size:14px}
+.tog button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#10223a);font-weight:600}
+.tog button.chip{border-radius:8px;min-height:36px}
+.tog button.chip[aria-pressed=false]{background:transparent;color:var(--mute);border:1px dashed var(--line);text-decoration:line-through}
+.tog button.chip[aria-pressed=true]{background:var(--c);color:var(--t)}
+.chk{display:flex!important;gap:8px;align-items:center;font-weight:500!important;margin-top:16px!important}
+.gap{font-size:12px;color:var(--mute);border:1px dashed var(--line);padding:1px 6px;text-align:center;border-radius:6px}
+[data-design=excel] .gap{border-radius:0}
+.gset .r button{flex:none;width:44px;padding:0}
+.gset .h{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.gset .k{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:14px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:none;gap:10px;align-items:center;z-index:300;max-width:calc(100% - 32px);font-weight:500}
+#toast.on{display:flex}
+#toast button{min-height:36px;background:var(--accent);border:0;color:#1a0d00;font-weight:600}
+#store{display:none;background:var(--bad);color:#fff;padding:8px 16px;text-align:center;font-weight:500}
+/* view options */
+:root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.opts label{display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600}
+.opts select{font-size:16px;min-height:44px;border-radius:10px;border:1px solid transparent;background:light-dark(#ffffffd9,#0b1726cc);padding:0 10px}
+.xonly{display:none}
+
+/* ---- Excel design ---- */
+:root[data-design=excel]{--bg:light-dark(#ffffff,#1f1f1f);--ink:light-dark(#1f1f1f,#e6e6e6);--mute:light-dark(#5f5f5f,#a8a8a8);
+--band:#217346;--bandink:#fff;--rib:light-dark(#f3f3f3,#2b2b2b);--line:light-dark(#d4d4d4,#3d3d3d);--grid:light-dark(#000,#8a8a8a);
+--head:light-dark(#d9d9d9,#383838);--soft:light-dark(#f7f7f7,#262626);--night:light-dark(#fff,#1f1f1f);--panel:light-dark(#fff,#262626);
+--accent:light-dark(#217346,#4cb47a);--good:light-dark(#217346,#4cb47a)}
+[data-design=excel] body{font:15px/1.4 Calibri,Carlito,"Segoe UI",Arial,sans-serif;background:light-dark(#e9e9e9,#141414)}
+[data-design=excel] h1,[data-design=excel] h2,[data-design=excel] h3,[data-design=excel] .sheet thead th,[data-design=excel] .sheet .grp th,[data-design=excel] .sheet .t1 input,[data-design=excel] .sheet .t2,[data-design=excel] .sign label{font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif}
+[data-design=excel] .xonly{display:flex}
+[data-design=excel] header{padding:0;background:none}
+[data-design=excel] header .wrap{max-width:none}
+[data-design=excel] .top{background:var(--band);color:#fff;padding:6px 16px;gap:8px 16px}
+[data-design=excel] .top h1{font-size:20px;font-weight:600}
+[data-design=excel] .top p{font-size:14px;opacity:.9;margin:0}
+[data-design=excel] .top button,[data-design=excel] .opts select{background:#ffffff26;color:#fff;border:1px solid #ffffff40;border-radius:4px;min-height:36px}
+[data-design=excel] .opts select option{color:#1f1f1f;background:#fff}
+[data-design=excel] .top button:hover{background:#ffffff40}
+[data-design=excel] .acts{margin:0;background:var(--rib);color:var(--ink);padding:6px 12px;border-bottom:1px solid var(--line);gap:2px}
+[data-design=excel] .acts button{background:transparent;border:1px solid transparent;border-radius:4px;min-height:40px;padding:0 12px;color:var(--ink)}
+[data-design=excel] .acts button:hover{background:light-dark(#e1e1e1,#3a3a3a)}
+[data-design=excel] .acts button.pri{background:transparent;border-color:transparent;color:var(--accent);font-weight:700}
+[data-design=excel] button{border-radius:4px}
+[data-design=excel] button.pri{background:var(--band);border-color:var(--band);color:#fff}
+.fbar{align-items:stretch;gap:0;background:var(--bg);border-bottom:1px solid var(--line);font-size:14px;min-height:30px}
+.fbar span{display:flex;align-items:center;padding:0 10px;border-inline-end:1px solid var(--line)}
+.fbar #nbox{width:90px;justify-content:center}
+.fbar .fx{font-style:italic;color:var(--mute);font-family:Georgia,serif}
+.fbar #fval{flex:1;border:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+[data-design=excel] main{max-width:none;padding:12px;gap:12px;grid-template-columns:240px minmax(0,1fr)}
+@media(max-width:1400px){[data-design=excel] main{grid-template-columns:minmax(0,1fr)}}
+[data-design=excel] aside{border-radius:0;background:var(--panel);border-color:var(--line);top:8px}
+[data-design=excel] aside h2{font-size:18px;font-weight:700}
+[data-design=excel] .chip{border-radius:0;min-height:24px;font-weight:400;font-size:14px;padding:1px 4px 1px 6px}
+[data-design=excel] #docs .chip{min-height:32px;font-weight:600}
+[data-design=excel] .chip .x{min-height:22px;width:22px;border-radius:0}
+[data-design=excel] input[type=text],[data-design=excel] input[type=number]{border-radius:2px}
+[data-design=excel] .badge{border-radius:2px}
+[data-design=excel] section{background:var(--bg);border:1px solid var(--line)}
+[data-design=excel] .status{margin:0;padding:6px 10px;border-bottom:1px solid var(--line);font-size:14px}
+[data-design=excel] .note{margin:0;padding:4px 10px}
+[data-design=excel] .sheet{font-size:14px;min-width:1040px}
+[data-design=excel] .sheet th,[data-design=excel] .sheet td{border:1px solid var(--grid);padding:2px 3px}
+[data-design=excel] .sheet thead th,[data-design=excel] .sheet tbody th,[data-design=excel] .sheet .grp th{background:var(--head);font-weight:700}
+[data-design=excel] .sheet .grp th{font-size:15px;padding:4px}
+[data-design=excel] .sheet .grp.n th{background:var(--head)}
+[data-design=excel] .sheet .t1,[data-design=excel] .sheet .t2{background:var(--bg)!important}
+[data-design=excel] .sheet .t1 input{font-size:17px;min-height:30px}
+[data-design=excel] .sheet .dn{letter-spacing:0}
+[data-design=excel] .sheet .today{background:var(--head);box-shadow:inset 0 -3px var(--accent)}
+[data-design=excel] .sheet td{height:30px}
+[data-design=excel] .sheet tr.o td{background:var(--bg)}
+[data-design=excel] .sheet td>div{gap:1px}
+[data-design=excel] .sheet .rnum,[data-design=excel] .sheet .xr th{background:var(--rib)!important;color:var(--mute);font-weight:400!important;font-size:12px;border-color:var(--line)!important;text-align:center;padding:1px}
+[data-design=excel] .sheet td.sel{outline:2px solid var(--accent);outline-offset:-2px}
+[data-design=excel] .sheet td.over{outline:2px dashed var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--bg))}
+[data-design=excel] .sign{padding:10px}
+[data-design=excel] #modal .box{border-radius:4px}
+.tabs{gap:2px;align-items:flex-end;background:var(--rib);border-top:1px solid var(--line);padding:0 8px;overflow-x:auto}
+.tabs button{border-radius:0;border:1px solid transparent;border-top:0;min-height:36px;background:transparent;font-size:14px;white-space:nowrap;color:var(--ink)}
+.tabs button[aria-current=true]{background:var(--bg);border-color:var(--line);color:var(--accent);font-weight:700;box-shadow:inset 0 -3px var(--accent)}
+/* ---- tablet & touch ---- */
+html{-webkit-text-size-adjust:100%}
+button,select,.chip{touch-action:manipulation}
+.chip{-webkit-touch-callout:none}
+.chip[data-doc]{touch-action:none}
+.ahd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#addt{display:none;flex:none}
+@media(max-width:1400px){
+ aside{position:sticky;top:0;z-index:50;padding:8px 10px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;border-radius:0 0 12px 12px;box-shadow:0 4px 14px #0002}
+ [data-design=excel] aside{top:0}
+ aside h2{font-size:17px;margin:0}
+ aside .hint{display:none}
+ .ahd{flex-direction:column;align-items:stretch;gap:4px}
+ #addt{display:inline-flex;align-items:center;min-height:36px;padding:0 10px;font-size:14px}
+ #docs{display:flex;overflow-x:auto;gap:6px;margin:0;padding:2px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+ #docs li{flex:none;gap:4px}
+ #docs .chip{max-width:190px;min-height:44px}
+ #docs .ed{min-height:44px;width:36px}
+ .add{display:none;grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ .add .sw{grid-column:1/-1;order:3}
+ aside.adding .add{display:grid}
+ aside .trash{position:absolute;inset:0;margin:0;border-radius:inherit;z-index:3;place-items:center;font-size:17px}
+ body.dragcell aside .trash{display:grid}
+ .sheet .dn{font-size:13px}
+ .sheet .dd{font-size:12px}
+ .sheet .chip{font-size:13px;padding:2px 2px 2px 6px}
+ .sheet .chip .nm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15;word-break:normal;overflow-wrap:anywhere}
+ @media(max-width:900px){.sheet .chip .x{width:22px!important;min-height:28px;font-size:16px}.sheet .chip{padding-inline-start:4px}}
+ .sheet col.c1{width:84px!important}.sheet col.c2{width:98px!important}.sheet col.c0{width:30px!important}
+ .sheet tbody th input.rn{font-size:13px}
+ .sign{justify-content:stretch}.sign label{justify-content:flex-end}
+}
+@media(min-width:700px) and (max-width:1400px){table.sheet,[data-design=excel] .sheet{min-width:0}}
+@media(max-width:699px){table.sheet,[data-design=excel] .sheet{min-width:900px}}
+@media(pointer:coarse){
+ .chip .x{min-height:30px;width:30px;font-size:19px}
+ [data-design=excel] .chip .x{min-height:28px;width:28px}
+ .sheet .chip{min-height:34px}
+ .tabs button{min-height:44px}
+}
+@media print{header,aside,.status,.note{display:none}main{display:block;padding:0}table.sheet{min-width:0}.chip .x{display:none}.chip{min-height:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="store">Browser storage is unavailable here, so changes will be lost when the page closes.</div>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div><h1>Duty plan editor</h1><p id="wk">Week</p></div>
+   <div class="nav">
+    <button id="prev" aria-label="Previous week">← Prev</button>
+    <button id="now">This week</button>
+    <button id="next" aria-label="Next week">Next →</button>
+    <span class="opts">
+     <label>Design <select id="design"><option value="excel">Excel sheet</option><option value="modern">Modern</option></select></label>
+     <label>Mode <select id="mode"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    </span>
+   </div>
+  </div>
+  <div class="acts">
+   <button id="undo">Undo</button>
+   <button id="duty" class="pri">Auto-assign duty</button>
+   <button id="fill">Auto-assign offs</button>
+   <button id="dup">Copy week to next</button>
+   <button id="png">Export PNG</button>
+   <button id="xlsx">Export Excel</button>
+   <button id="copy">Copy table</button>
+   <button id="cfg">Shifts &amp; rules</button>
+   <button id="clr">Clear data…</button>
+  </div>
+  <div class="fbar xonly"><span id="nbox">A1</span><span class="fx">fx</span><span id="fval"></span></div>
+ </div>
+</header>
+<main>
+ <aside data-trash>
+  <div class="trash">Drop here to remove</div>
+  <div class="ahd"><h2>Doctors</h2><button id="addt" type="button" aria-expanded="false">+ Add</button></div>
+  <p class="hint">Drag a name onto the sheet, or tap it and then tap a cell. The badge shows days off this week.</p>
+  <ul id="docs"></ul>
+  <form class="add" id="addf">
+   <input type="text" id="dname" placeholder="Doctor's name" aria-label="Doctor's name" autocomplete="off">
+   <div class="sw" id="dsw"></div>
+   <button class="pri" type="submit">Add doctor</button>
+  </form>
+ </aside>
+ <section>
+  <div class="status"><p id="stat"></p></div>
+  <p class="note" id="sample" hidden>These are sample doctors and shifts. <button id="fresh">Clear and start your own</button></p>
+  <div class="scroll"><table class="sheet" id="sheet"></table></div>
+  <div class="tabs xonly" id="tabs"></div>
+  <div class="sign">
+   <label>Approved by: <input type="text" id="appr" aria-label="Approved by"></label>
+   <label>Prepared by: <input type="text" id="prep" aria-label="Prepared by"></label>
+  </div>
+ </section>
+</main>
+<div id="modal" role="dialog" aria-modal="true"><div class="box" id="mbox"></div></div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const KEY='duty-plan-v1';
+const PAL=['#e4572e','#f2c14e','#2e7d4f','#9b3a6b','#4fb3e8','#ff9f1c','#a3c9a8','#e89a9a','#5c7fa8','#7b61ff','#1f6f78','#c2b280','#d64561','#8c564b'];
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x};
+const sunday=d=>addDays(d,-d.getDay());
+const ord=n=>n+((n%100>10&&n%100<14)?'th':['th','st','nd','rd'][n%10]||'th');
+const fmt=d=>`${ord(d.getDate())} ${MON[d.getMonth()]}`;
+const isoWeek=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/864e5+1)/7)};
+const ink=hex=>{const h=hex.replace('#','');const [r,g,b]=[0,2,4].map(i=>parseInt(h.substr(i,2),16)/255).map(c=>c<=.03928?c/12.92:((c+.055)/1.055)**2.4);return (.2126*r+.7152*g+.0722*b)>.4?'#10223a':'#ffffff'};
+
+let store=null;
+try{store=window.localStorage;store.setItem('__t','1');store.removeItem('__t')}catch(e){store=null}
+if(!store)$('store').style.display='block';
+
+const defGroups=()=>[
+ {id:'m',name:'Morning Shift',time:'08:00 - 16:00',kind:'shift',night:false,rows:[{id:'m-ward',name:'Ward'},{id:'m-er',name:'ER'},{id:'m-proc',name:'Procedure'},{id:'m-res',name:'Research'}]},
+ {id:'e',name:'Evening Shift',time:'15:00 - 23:00',kind:'shift',night:false,rows:[{id:'e-ward',name:'Ward'},{id:'e-er',name:'ER'},{id:'e-proc',name:'Procedure'},{id:'e-4',name:'Duty 4'}]},
+ {id:'n',name:'Night Shift',time:'23:00 - 08:00',kind:'shift',night:true,rows:[{id:'n-icu',name:'Ward/ICU'},{id:'n-er',name:'ER/Procedure'},{id:'n-3',name:'Duty 3'},{id:'n-4',name:'Duty 4'}]},
+ {id:'o',name:'OFF',time:'',kind:'off',night:false,rows:[{id:'off',name:'OFF'}]},
+ {id:'l',name:'LEAVE',time:'',kind:'leave',night:false,rows:['Sick Leave','FRL','Released','Maternity/Prematernity Leave','Medical','CL','Annual Leave','No pay leave'].map((n,i)=>({id:'l'+i,name:n}))}];
+const blank=()=>({v:1,org:'National Centre for Respiratory Medicine',appr:'',prep:'',offs:2,doctors:[],groups:defGroups(),a:{},pad4:true});
+
+const UIKEY='duty-plan-ui';let ui={design:'excel',mode:'auto'},sel=null;
+try{Object.assign(ui,JSON.parse(store?.getItem(UIKEY)||'{}'))}catch(e){}
+const LD=!(window.CSS&&CSS.supports&&CSS.supports('color','light-dark(#000,#fff)')),LDorig=new Map();
+function polyLD(){if(!LD)return;const r=document.documentElement,th=r.dataset.mode||r.dataset.theme;
+ const dark=th?th==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+ const re=/light-dark\(\s*((?:[^,()]|\([^()]*\))+?)\s*,\s*((?:[^,()]|\([^()]*\))+?)\s*\)/g;
+ const walk=rules=>{for(const ru of rules){if(ru.cssRules)walk(ru.cssRules);if(!ru.style)continue;
+  let o=LDorig.get(ru);if(!o){o={};for(let i=0;i<ru.style.length;i++){const pr=ru.style[i],v=ru.style.getPropertyValue(pr);if(v.includes('light-dark('))o[pr]=v}LDorig.set(ru,o)}
+  for(const pr in o)ru.style.setProperty(pr,o[pr].replace(re,dark?'$2':'$1'),ru.style.getPropertyPriority(pr))}};
+ for(const sh of document.styleSheets){try{walk(sh.cssRules)}catch(e){}}}
+if(LD){matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',polyLD);new MutationObserver(polyLD).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})}
+function applyUI(){const r=document.documentElement;r.dataset.design=ui.design;if(ui.mode==='auto')delete r.dataset.mode;else r.dataset.mode=ui.mode;$('design').value=ui.design;$('mode').value=ui.mode;polyLD();try{store?.setItem(UIKEY,JSON.stringify(ui))}catch(e){}}
+function fbar(t){if(!t){$('nbox').textContent=sel?.ref||'A1';$('fval').textContent='';return}
+ const ids=[...t.querySelectorAll('.chip')].map(c=>c.getAttribute('title')==='Automatic day off after night shift'?c.textContent+' (after night)':c.title);
+ $('nbox').textContent=t.dataset.ref;$('fval').textContent=`${dayLabel(t.dataset.k)} ${fmt(parse(t.dataset.k))} · ${t.dataset.lab}: ${ids.join(', ')||'(empty)'}`}
+const DEFSEC={m:{n:2,rows:['m-ward','m-er']},e:{n:2,rows:['e-ward','e-er']},n:{n:1,rows:['n-icu']}};
+function secCfg(g){const a=S.auto||(S.auto={});const sec=a.sec||(a.sec={});if(!sec[g.id])sec[g.id]=JSON.parse(JSON.stringify(DEFSEC[g.id]||{n:0,rows:[g.rows[0]?.id].filter(Boolean)}));
+ const c=sec[g.id];c.rows=c.rows.filter(id=>g.rows.some(r=>r.id===id));if(!c.rows.length&&g.rows[0])c.rows=[g.rows[0].id];return c}
+const maxNights=()=>S.auto?.maxNights??2;
+const secHave=(k,g)=>g.rows.reduce((t,r)=>t+list(k,r.id).length,0);
+function gapRow(k,g){const c=secCfg(g);const gap=c.n-secHave(k,g);if(gap<=0)return null;let best=null;for(const id of c.rows){const n=list(k,id).length;if(!best||n<best.n)best={id,n}}return best&&{id:best.id,gap}}
+let S,hist=[],week=sunday(new Date()),armed=null,pick=PAL[0];
+
+function load(){try{const r=store&&store.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&p.v===1&&Array.isArray(p.groups)){if(!p.pad4){for(const g of p.groups)if(g.kind==='shift')while(g.rows.length<4)g.rows.push({id:g.id+'-'+uid(),name:`Duty ${g.rows.length+1}`});p.pad4=true}return p}}}catch(e){}return null}
+function save(){if(!store)return;try{store.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save: browser storage is full or blocked')}}
+function commit(fn){const before=JSON.stringify(S);fn();if(JSON.stringify(S)===before)return;hist.push(before);if(hist.length>80)hist.shift();save();render()}
+function undo(){if(!hist.length)return toast('Nothing to undo');S=JSON.parse(hist.pop());save();render()}
+
+/* ---- model helpers ---- */
+const allRows=()=>S.groups.flatMap(g=>g.rows.map(r=>({...r,g})));
+const rowById=id=>allRows().find(r=>r.id===id);
+const doc=id=>S.doctors.find(d=>d.id===id);
+const dname=id=>doc(id)?.name||'Doctor';
+const short=n=>n.replace(/^dr\.?\s+/i,'');
+const list=(k,r)=>S.a[k]?.[r]||[];
+const nightRows=()=>S.groups.filter(g=>g.kind==='shift'&&g.night).flatMap(g=>g.rows.map(r=>r.id));
+const leaveRows=()=>S.groups.filter(g=>g.kind==='leave').flatMap(g=>g.rows.map(r=>r.id));
+const weekKeys=()=>[0,1,2,3,4,5,6].map(i=>key(addDays(week,i)));
+function autoOff(k){const p=key(addDays(parse(k),-1));const s=new Set();nightRows().forEach(r=>list(p,r).forEach(id=>s.add(id)));return s}
+function slotOf(k,id){const d=S.a[k];if(!d)return null;for(const r in d)if(d[r].includes(id))return rowById(r)||{id:r,name:r,g:{kind:'?'}};return null}
+function rm(k,r,id){const d=S.a[k];if(!d||!d[r])return;d[r]=d[r].filter(x=>x!==id);if(!d[r].length)delete d[r];if(!Object.keys(d).length)delete S.a[k]}
+function put(k,r,id){const d=S.a[k]||(S.a[k]={});(d[r]||(d[r]=[])).push(id)}
+const dayLabel=k=>DAYS[parse(k).getDay()];
+
+function why(id,k,r){ // reason a doctor cannot go in a cell, or ''
+ const n=dname(id),row=rowById(r);if(!row)return 'That row no longer exists';
+ if(autoOff(k).has(id))return `${n} is off on ${dayLabel(k)} after a night shift`;
+ const cur=slotOf(k,id);
+ if(cur){const where=cur.g.kind==='shift'?`${cur.g.name} ${cur.name}`:cur.name;return cur.id===r?`${n} is already in ${where}`:`${n} is already in ${where} on ${dayLabel(k)}`}
+ return '';
+}
+function place(id,k,r){ // assumes why() passed
+ put(k,r,id);const out=[];
+ if(nightRows().includes(r)){const nk=key(addDays(parse(k),1));const d=S.a[nk];
+  if(d)for(const rr of Object.keys(d))if(d[rr].includes(id)){const x=rowById(rr);out.push(x?.g.kind==='shift'?`${x.g.name} ${x.name}`:x?.name||rr);rm(nk,rr,id)}
+  if(out.length)return `${dname(id)} removed from ${out.join(', ')} on ${dayLabel(nk)}: off after night shift`;}
+ return '';
+}
+function drop(id,from,k,r){
+ if(from&&from.k===k&&from.r===r)return;
+ const snap=JSON.stringify(S);if(from)rm(from.k,from.r,id);const err=why(id,k,r);S=JSON.parse(snap);
+ if(err)return toast(err);
+ let msg='';commit(()=>{if(from)rm(from.k,from.r,id);msg=place(id,k,r)});
+ const row=rowById(r);
+ if(msg)toast(msg);
+ else if(row.g.kind==='leave')toast(`${dname(id)}: ${row.name} on ${dayLabel(k)}`,{label:'Whole week',fn:()=>wholeWeek(id,r)});
+}
+function wholeWeek(id,r){let skip=0;commit(()=>{for(const k of weekKeys()){if(list(k,r).includes(id))continue;if(why(id,k,r)){skip++;continue}place(id,k,r)}});toast(skip?`Added where free; ${skip} day${skip>1?'s were':' was'} already taken`:`${rowById(r).name} set for the whole week`)}
+
+function weekStats(id){let off=0,leave=0;const lr=leaveRows();for(const k of weekKeys()){if(list(k,'off').includes(id)||autoOff(k).has(id))off++;else if(lr.some(r=>list(k,r).includes(id)))leave++}
+ const need=Math.round(S.offs*(7-leave)/7);return {off,leave,need}}
+
+/* ---- rendering ---- */
+function chip(id,k,r){const d=doc(id);if(!d)return '';return `<span class="chip" data-doc="${esc(id)}" data-k="${k}" data-r="${esc(r)}" style="--c:${esc(d.color)};--t:${ink(d.color)}" title="${esc(d.name)}"><span class="nm">${esc(short(d.name))}</span><button class="x" data-rm aria-label="Remove ${esc(d.name)}">×</button></span>`}
+const moon='<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/></svg>';
+function autoChip(id){const d=doc(id);if(!d)return '';return `<span class="chip auto" style="--c:${esc(d.color)};--t:${ink(d.color)}" title="Automatic day off after night shift">${moon}<span class="nm">${esc(short(d.name))}</span></span>`}
+
+function render(){
+ const ks=weekKeys(),end=addDays(week,6),today=key(new Date());
+ const wn=isoWeek(addDays(week,1));
+ $('wk').textContent=`${fmt(week)} to ${fmt(end)} ${end.getFullYear()} · Week ${wn}`;
+ $('undo').disabled=!hist.length;
+ $('sample').hidden=!S.sample;
+ document.body.classList.toggle('arming',!!armed);
+ // doctors
+ $('docs').innerHTML=S.doctors.length?S.doctors.map(d=>{const s=weekStats(d.id);const cls=s.off===s.need?'ok':s.off<s.need?'low':'hi';
+  return `<li><button class="chip${armed===d.id?' armed':''}" data-doc="${esc(d.id)}" style="--c:${esc(d.color)};--t:${ink(d.color)}" aria-pressed="${armed===d.id}"><span class="nm">${esc(d.name)}</span></button><span class="badge ${cls}" title="Days off this week / needed${s.leave?` (${s.leave} leave day${s.leave>1?'s':''})`:''}">${s.off}/${s.need}</span><button class="ed" data-edit="${esc(d.id)}" aria-label="Edit ${esc(d.name)}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 17.2V21h3.8L17.8 10l-3.8-3.8L3 17.2zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8L20.7 7z"/></svg></button></li>`}).join(''):'<li class="hint">No doctors yet. Add the first one below.</li>';
+ // status
+ const few=S.doctors.filter(d=>{const s=weekStats(d.id);return s.off<s.need}),over=S.doctors.filter(d=>{const s=weekStats(d.id);return s.off>s.need});
+ $('stat').innerHTML=!S.doctors.length?'Add doctors to start building the plan.':armed?`Placing <b>${esc(dname(armed))}</b>: tap cells to add, press Esc or tap the name again to stop.`:
+  (few.length||over.length)?`<span class="warn">${few.length?`${few.length} doctor${few.length>1?'s':''} short of days off`:''}${few.length&&over.length?' · ':''}${over.length?`${over.length} with extra days off`:''}</span>`:`Every doctor has ${S.offs} days off this week.`;
+ // sheet
+ const X=ui.design==='excel';let rn=0;const N=()=>X?`<th class="rnum">${++rn}</th>`:'';
+ let h=`<colgroup>${X?'<col class="c0" style="width:36px">':''}<col class="c1" style="width:120px"><col class="c2" style="width:130px">${ks.map(()=>'<col>').join('')}</colgroup><thead>
+ ${X?`<tr class="xr"><th></th>${'ABCDEFGHI'.split('').map(c=>`<th>${c}</th>`).join('')}</tr>`:''}
+ <tr>${N()}<th colspan="9" class="t1"><input type="text" id="org" value="${esc(S.org)}" aria-label="Organisation name"></th></tr>
+ <tr>${N()}<th colspan="9" class="t2">Duty Plan of Medical Officers from ${fmt(week)} to ${fmt(end)} ${end.getFullYear()} · Week ${wn}</th></tr>
+ <tr>${N()}<th colspan="2" rowspan="2" class="dn">Duty</th>${ks.map(k=>`<th class="dn${k===today?' today':''}">${DAYS[parse(k).getDay()]}</th>`).join('')}</tr>
+ <tr>${N()}${ks.map(k=>`<th class="dd${k===today?' today':''}">${fmt(parse(k))}</th>`).join('')}</tr></thead><tbody>`;
+ for(const g of S.groups){
+  h+=`<tr class="grp${g.night?' n':''}">${N()}<th colspan="9">${esc(g.name)}</th></tr>`;
+  g.rows.forEach((r,i)=>{
+   const cls=g.night?'n':g.kind==='off'?'o':'';
+   let lead='';
+   if(g.kind==='shift'){if(i===0)lead=`<th rowspan="${g.rows.length}">${esc(g.time)}</th>`;lead+=`<th><input type="text" class="rn" data-rowname="${esc(r.id)}" value="${esc(r.name)}" aria-label="Row name"></th>`}
+   else lead=`<th colspan="2"><input type="text" class="rn" data-rowname="${esc(r.id)}" value="${esc(r.name)}" aria-label="Row name"></th>`;
+   const row=N(),n=rn;h+=`<tr class="${cls}">${row}${lead}${ks.map((k,ci)=>{let inner=list(k,r.id).map(id=>chip(id,k,r.id)).join('');
+    if(g.kind==='off')inner+=[...autoOff(k)].map(autoChip).join('');
+    if(g.kind==='shift'){const gr=gapRow(k,g);if(gr&&gr.id===r.id)inner+=`<span class="gap">${gr.gap} more needed</span>`}
+    const ref='CDEFGHI'[ci]+(n||'');return `<td data-cell data-k="${k}" data-r="${esc(r.id)}" data-ref="${ref}" data-lab="${esc(g.kind==='shift'?g.name+' · '+r.name:r.name)}"${g.kind==='off'?' style="height:70px"':''}><div>${inner}</div></td>`}).join('')}</tr>`;
+  });
+ }
+ $('sheet').innerHTML=h+'</tbody>';
+ if(X){const t=sel&&document.querySelector(`td[data-k="${sel.k}"][data-r="${CSS.escape(sel.r)}"]`);t&&t.classList.add('sel');fbar(t);
+  $('tabs').innerHTML=[-2,-1,0,1,2].map(o=>{const w=addDays(week,7*o);return `<button data-tab="${o}" aria-current="${!o}">Week ${isoWeek(addDays(w,1))} · ${w.getDate()} ${MON[w.getMonth()].slice(0,3)}</button>`}).join('')}
+ if(document.activeElement!==$('appr'))$('appr').value=S.appr||'';
+ if(document.activeElement!==$('prep'))$('prep').value=S.prep||'';
+ swatches();
+}
+function swatches(){const used=new Set(S.doctors.map(d=>d.color));
+ $('dsw').innerHTML=PAL.map(c=>`<button type="button" style="--c:${c}" data-sw="${c}" aria-pressed="${c===pick}" aria-label="Colour ${c}${used.has(c)?' (in use)':''}" title="${used.has(c)?'In use':''}"></button>`).join('')+`<input type="color" id="dcol" value="${pick}" aria-label="Custom colour">`}
+
+/* ---- modal & toast ---- */
+let tt;
+function toast(msg,act){const t=$('toast');t.innerHTML=`<span>${esc(msg)}</span>${act?`<button>${esc(act.label)}</button>`:''}`;t.classList.add('on');if(act)t.querySelector('button').onclick=()=>{t.classList.remove('on');act.fn()};clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),act?7000:3800)}
+function modal(html,wire){$('mbox').innerHTML=html;$('modal').classList.add('on');wire&&wire($('mbox'));const f=$('mbox').querySelector('input,textarea,button');f&&f.focus()}
+const close=()=>$('modal').classList.remove('on');
+function ask(title,text,btn,fn,danger=true){modal(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="btns"><button data-x>Cancel</button><button class="${danger?'danger':'pri'}" data-ok>${esc(btn)}</button></div>`,b=>{b.querySelector('[data-ok]').onclick=()=>{close();fn()}})}
+
+function editDoc(id){const d=doc(id);let c=d.color;
+ modal(`<h3>Edit doctor</h3><label for="en">Name</label><input type="text" id="en" value="${esc(d.name)}"><label>Colour</label><div class="sw" id="esw">${PAL.map(p=>`<button type="button" style="--c:${p}" data-c="${p}" aria-pressed="${p===c}" aria-label="Colour ${p}"></button>`).join('')}<input type="color" id="ec" value="${esc(c)}" aria-label="Custom colour"></div>
+ <div class="btns"><button class="danger" data-del style="margin-inline-end:auto">Delete</button><button data-x>Cancel</button><button class="pri" data-ok>Save</button></div>`,b=>{
+  const mark=()=>b.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===c));
+  b.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{c=x.dataset.c;$('ec').value=c;mark()});
+  $('ec').oninput=e=>{c=e.target.value;mark()};
+  b.querySelector('[data-ok]').onclick=()=>{const n=$('en').value.trim();if(!n)return toast('Name cannot be empty');close();commit(()=>{d.name=n;d.color=c})};
+  b.querySelector('[data-del]').onclick=()=>ask('Delete doctor?',`${d.name} will be removed from the list and from every shift, off and leave in all weeks.`,'Delete',()=>commit(()=>{S.doctors=S.doctors.filter(x=>x.id!==id);for(const k of Object.keys(S.a))for(const r of Object.keys(S.a[k]))rm(k,r,id);if(armed===id)armed=null}));
+ })}
+
+function settings(){const G=JSON.parse(JSON.stringify(S.groups));let offs=S.offs;
+ const draw=b=>{b.querySelector('#gl').innerHTML=G.map((g,gi)=>`<div class="gset"><div class="h"><input type="text" data-g="${gi}" data-f="name" value="${esc(g.name)}" aria-label="Section name">${g.kind==='shift'?`<input type="text" data-g="${gi}" data-f="time" value="${esc(g.time)}" aria-label="Hours">`:`<span class="hint" style="align-self:center">${g.kind==='off'?'Days off':'Leave types'}</span>`}</div>
+  ${g.kind==='off'?'':g.rows.map((r,ri)=>`<div class="r"><input type="text" data-g="${gi}" data-r="${ri}" value="${esc(r.name)}" aria-label="Row name"><button data-delr="${gi}:${ri}" aria-label="Remove row ${esc(r.name)}">×</button></div>`).join('')}
+  <div class="k">${g.kind==='shift'?`<label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-night="${gi}" ${g.night?'checked':''}> Night shift (next day off)</label>`:'<span></span>'}
+  ${g.kind==='off'?'':`<span style="display:flex;gap:6px"><button data-addr="${gi}">Add row</button>${g.kind==='shift'?`<button data-delg="${gi}">Remove section</button>`:''}</span>`}</div></div>`).join('')};
+ modal(`<h3>Shifts &amp; rules</h3><label for="offn">Days off per doctor per week</label><input type="number" id="offn" min="0" max="7" value="${offs}"><p class="hint" style="font-size:13px;color:var(--mute)">Doctors on leave need proportionally fewer days off. A night shift always gives the next day off.</p><div id="gl"></div><div class="btns"><button data-adds style="margin-inline-end:auto">Add shift section</button><button data-x>Cancel</button><button class="pri" data-ok>Save</button></div>`,b=>{
+  draw(b);
+  b.addEventListener('input',e=>{const t=e.target;if(t.id==='offn')offs=Math.max(0,Math.min(7,parseInt(t.value)||0));else if(t.dataset.f)G[t.dataset.g][t.dataset.f]=t.value;else if(t.dataset.r!==undefined)G[t.dataset.g].rows[t.dataset.r].name=t.value;else if(t.dataset.night)G[t.dataset.night].night=t.checked});
+  b.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+   if(t.dataset.addr){const g=G[t.dataset.addr];g.rows.push({id:g.id+'-'+uid(),name:'New row'});draw(b)}
+   else if(t.dataset.delr){const [gi,ri]=t.dataset.delr.split(':');if(G[gi].rows.length>1){G[gi].rows.splice(ri,1);draw(b)}else toast('A section needs at least one row')}
+   else if(t.dataset.delg){G.splice(t.dataset.delg,1);draw(b)}
+   else if(t.dataset.adds!==undefined){const i=G.findIndex(g=>g.kind!=='shift');const id=uid();G.splice(i<0?G.length:i,0,{id,name:'New Shift',time:'00:00 - 00:00',kind:'shift',night:false,rows:[{id:id+'-1',name:'Ward'}]});draw(b)}
+   else if(t.dataset.ok!==undefined){const keep=new Set(G.flatMap(g=>g.rows.map(r=>r.id)));
+    const lost=Object.values(S.a).some(d=>Object.keys(d).some(r=>!keep.has(r)));
+    const apply=()=>{close();commit(()=>{S.groups=G;S.offs=offs;for(const k of Object.keys(S.a))for(const r of Object.keys(S.a[k]))if(!keep.has(r))delete S.a[k][r];for(const k of Object.keys(S.a))if(!Object.keys(S.a[k]).length)delete S.a[k]})};
+    lost?ask('Remove rows with assignments?','Some removed rows have doctors assigned. Those assignments will be deleted in every week.','Save anyway',apply):apply()}
+  });
+ })}
+
+/* ---- actions ---- */
+function fillOffs(none){const ks=weekKeys();
+ for(const d of S.doctors){let s=weekStats(d.id);let need=s.need-s.off;if(need<=0)continue;
+  const free=ks.filter(k=>!slotOf(k,d.id)&&!autoOff(k).has(d.id)).sort((a,b)=>offCount(a)-offCount(b)||a.localeCompare(b));
+  for(const k of free.slice(0,need))put(k,'off',d.id);if(free.length<need)none.push(d.name)}}
+function autoOffs(){let none=[];commit(()=>fillOffs(none));
+ toast(none.length?`No free day left for ${none.join(', ')}`:'Days off filled in on the quietest free days')}
+function autoDuty(offs){let filled=0,empty=0,none=[];
+ commit(()=>{const ks=weekKeys(),load={},nights={},mx=maxNights();
+  for(const d of S.doctors){load[d.id]=0;nights[d.id]=0;for(const k of ks){const sl=slotOf(k,d.id);if(sl?.g.kind==='shift'){load[d.id]++;if(sl.g.night)nights[d.id]++}}}
+  const isFree=(id,k)=>!slotOf(k,id)&&!autoOff(k).has(id);
+  const canWork=(d,k,r,night)=>{const id=d.id;if(why(id,k,r))return false;
+   if(night&&(d.noNights||nights[id]>=mx))return false;
+   const s=weekStats(id);let owe=s.need-s.off;const nk=key(addDays(parse(k),1));
+   if(night){if(slotOf(nk,id))return false;if(ks.includes(nk))owe--}
+   return ks.filter(x=>x!==k&&!(night&&x===nk)&&isFree(id,x)).length>=owe};
+  const secs=S.groups.filter(g=>g.kind==='shift');const order=[...secs.filter(g=>g.night),...secs.filter(g=>!g.night)];
+  ks.forEach((k,di)=>{for(const g of order){
+   while(true){const gr=gapRow(k,g);if(!gr)break;
+    const c=S.doctors.filter(d=>canWork(d,k,gr.id,g.night));
+    if(!c.length){empty+=gr.gap;break}
+    const rot=d=>(S.doctors.indexOf(d)-di+S.doctors.length*9)%S.doctors.length;
+    c.sort((a,b)=>(g.night?nights[a.id]-nights[b.id]:0)||load[a.id]-load[b.id]||rot(a)-rot(b));
+    const id=c[0].id;place(id,k,gr.id);load[id]++;if(g.night)nights[id]++;filled++}}});
+  if(offs)fillOffs(none)});
+ toast(`${filled?`Filled ${filled} place${filled>1?'s':''}`:'No places filled'}${empty?` · ${empty} still empty: not enough free doctors`:''}${none.length?` · no free day off left for ${none.length}`:''}`)}
+function dutyMenu(){if(!S.doctors.length)return toast('Add doctors first');
+ const secs=S.groups.filter(g=>g.kind==='shift');
+ const A=JSON.parse(JSON.stringify({sec:Object.fromEntries(secs.map(g=>[g.id,secCfg(g)])),maxNights:maxNights(),offs:S.auto?.offs??true}));
+ const NN=new Set(S.doctors.filter(d=>d.noNights).map(d=>d.id));
+ const draw=b=>{b.querySelector('#asec').innerHTML=secs.map(g=>{const c=A.sec[g.id];return `<div class="aset"><div class="ahead"><b>${esc(g.name)}</b><span class="muted">${esc(g.time)}</span>
+  <span class="step"><button data-dec="${g.id}" aria-label="Fewer staff on ${esc(g.name)}">−</button><output>${c.n}</output><button data-inc="${g.id}" aria-label="More staff on ${esc(g.name)}">+</button></span><span class="muted">doctors per day</span></div>
+  <div class="tog"><span class="muted">Fill rows:</span>${g.rows.map(r=>`<button data-row="${g.id}|${esc(r.id)}" aria-pressed="${c.rows.includes(r.id)}">${esc(r.name)}</button>`).join('')}</div></div>`}).join('');
+  b.querySelector('#mxn').textContent=A.maxNights;
+  b.querySelector('#nn').innerHTML=S.doctors.map(d=>`<button class="chip pick" data-nn="${esc(d.id)}" aria-pressed="${!NN.has(d.id)}" style="--c:${esc(d.color)};--t:${ink(d.color)}"><span class="nm">${esc(short(d.name))}</span></button>`).join('')};
+ modal(`<h3>Auto-assign duty</h3><p class="muted">Fills empty places in this week. Doctors already placed, off or on leave are kept as they are, and everyone keeps room for ${S.offs} days off.</p>
+ <h4>Doctors per shift</h4><div id="asec"></div>
+ <h4>Nights</h4><div class="ahead">Max nights per doctor per week <span class="step"><button data-mx="-1" aria-label="Fewer nights">−</button><output id="mxn"></output><button data-mx="1" aria-label="More nights">+</button></span></div>
+ <p class="muted" style="margin:10px 0 6px">Who can work nights (tap to switch off):</p><div class="tog" id="nn"></div>
+ <label class="chk"><input type="checkbox" id="aoffs" ${A.offs?'checked':''}> Then fill in days off for everyone</label>
+ <div class="btns"><button data-x>Cancel</button><button data-save>Save settings</button><button class="pri" data-ok>Assign duty</button></div>`,b=>{
+  draw(b);
+  b.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const ds=t.dataset;
+   if(ds.inc)A.sec[ds.inc].n=Math.min(20,A.sec[ds.inc].n+1);
+   else if(ds.dec)A.sec[ds.dec].n=Math.max(0,A.sec[ds.dec].n-1);
+   else if(ds.row){const [gid,rid]=ds.row.split('|');const c=A.sec[gid];if(c.rows.includes(rid)){if(c.rows.length>1)c.rows=c.rows.filter(x=>x!==rid);else return toast('Keep at least one row')}else{const g=secs.find(x=>x.id===gid);c.rows.push(rid);c.rows.sort((a,b)=>g.rows.findIndex(r=>r.id===a)-g.rows.findIndex(r=>r.id===b))}}
+   else if(ds.mx)A.maxNights=Math.max(0,Math.min(7,A.maxNights+ +ds.mx));
+   else if(ds.nn){NN.has(ds.nn)?NN.delete(ds.nn):NN.add(ds.nn)}
+   else if(ds.save!==undefined||ds.ok!==undefined){A.offs=$('aoffs').checked;close();const run=ds.ok!==undefined;
+    commit(()=>{S.auto={...(S.auto||{}),...A};S.doctors.forEach(d=>{if(NN.has(d.id))d.noNights=true;else delete d.noNights})});
+    if(run)autoDuty(A.offs);else toast('Auto-assign settings saved');return}
+   else return;draw(b)});
+ })}
+const offCount=k=>list(k,'off').length+autoOff(k).size;
+
+function dup(){const ks=weekKeys(),nk=ks.map(k=>key(addDays(parse(k),7)));const has=nk.some(k=>S.a[k]);
+ const go=()=>{commit(()=>{ks.forEach((k,i)=>{if(S.a[k])S.a[nk[i]]=JSON.parse(JSON.stringify(S.a[k]));else delete S.a[nk[i]]})});week=addDays(week,7);render();toast('Week copied. Now showing next week')};
+ has?ask('Replace next week?','Next week already has assignments. Copying will replace them.','Replace',go):go()}
+
+/* ---- export: one grid model feeds PNG, Excel and clipboard ---- */
+const COLW=[110,150,150,150,150,150,150,150,150],GRAY='#D9D9D9';
+function grid(){const ks=weekKeys(),end=addDays(week,6),wn=isoWeek(addDays(week,1)),R=[],M=[];
+ const row=(cells,h=22)=>{R.push({h,cells:Array.from({length:9},(_,i)=>cells[i]||{v:''})});return R.length-1};
+ const mg=(r,c,rs,cs)=>{if(rs>1||cs>1)M.push({r,c,rs,cs})};
+ let r=row([{v:S.org.toUpperCase(),b:1,sz:15}],30);mg(r,0,1,9);
+ r=row([{v:`Duty Plan of Medical Officers from ${fmt(week)} to ${fmt(end)} ${end.getFullYear()} · Week ${wn}`,b:1,sz:13}],26);mg(r,0,1,9);
+ r=row([{v:'DUTY',b:1,fill:GRAY},{fill:GRAY},...ks.map(k=>({v:DAYS[parse(k).getDay()].toUpperCase(),b:1,fill:GRAY}))]);mg(r,0,2,2);
+ row([{fill:GRAY},{fill:GRAY},...ks.map(k=>({v:fmt(parse(k)),b:1,fill:GRAY}))]);
+ for(const g of S.groups){r=row(Array.from({length:9},(_,i)=>({v:i?'':g.name,b:1,fill:GRAY})));mg(r,0,1,9);
+  const start=R.length;
+  for(const rw of g.rows){const ids=ks.map(k=>{let l=list(k,rw.id);if(g.kind==='off')l=[...l,...autoOff(k)];return l});
+   const n=Math.max(1,...ids.map(l=>l.length)),first=R.length;
+   for(let i=0;i<n;i++)row([{v:g.kind==='shift'&&R.length===start?g.time:(g.kind!=='shift'&&i===0?rw.name:''),b:1,fill:GRAY},{v:g.kind==='shift'&&i===0?rw.name:'',b:1,fill:GRAY},
+    ...ids.map(l=>{const d=doc(l[i]);return d?{v:d.name,fill:d.color.toUpperCase(),color:ink(d.color)}:{v:''}})]);
+   if(g.kind==='shift')mg(first,1,n,1);else mg(first,0,n,2)}
+  if(g.kind==='shift')mg(start,0,R.length-start,1)}
+ const last=R.length-1;row([]);
+ r=row([{},{},{},{},{},{},{v:'Approved by:',b:1,al:'right'},{v:S.appr||'',al:'left'}]);mg(r,7,1,2);
+ r=row([{},{},{},{},{},{},{v:'Prepared by:',b:1,al:'right'},{v:S.prep||'',al:'left'}]);mg(r,7,1,2);
+ return {R,M,last,wn}}
+function covered(M){const c={},top={};for(const m of M){top[m.r+','+m.c]=m;for(let i=0;i<m.rs;i++)for(let j=0;j<m.cs;j++)if(i||j)c[(m.r+i)+','+(m.c+j)]=1}return {c,top}}
+
+let dl=null;
+try{window.claude?.use?.('downloads').then(d=>{dl=d}).catch(()=>{})}catch(e){}
+async function saveFile(name,blob){
+ if(dl){try{await dl.save({filename:name,data:blob});toast(`${name} saved`);return true}catch(e){if(e?.code==='declined')return true;if(e?.code==='rate_limited'){toast('A save is already waiting. Try again in a moment');return true}}}
+ if(!window.claude){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}
+ return false}
+
+function drawPNG(){const {R,M,last}=grid(),{c,top}=covered(M),sc=2,pad=20;
+ const W=COLW.reduce((a,b)=>a+b,0)+pad*2,H=R.reduce((a,r)=>a+r.h,0)+pad*2;
+ const cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;const x=cv.getContext('2d');x.scale(sc,sc);
+ x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='middle';
+ const cx=[pad];COLW.forEach(w=>cx.push(cx[cx.length-1]+w));const ry=[pad];R.forEach(r=>ry.push(ry[ry.length-1]+r.h));
+ R.forEach((row,ri)=>row.cells.forEach((cell,ci)=>{if(c[ri+','+ci])return;const m=top[ri+','+ci]||{rs:1,cs:1};
+  const X=cx[ci],Y=ry[ri],w=cx[ci+m.cs]-X,h=ry[ri+m.rs]-Y;
+  if(cell.fill){x.fillStyle=cell.fill.startsWith('#')?cell.fill:'#'+cell.fill;x.fillRect(X,Y,w,h)}
+  if(ri<=last){x.strokeStyle='#000';x.lineWidth=1;x.strokeRect(X+.5,Y+.5,w,h)}
+  if(cell.v){x.fillStyle=cell.color||'#000';x.font=`${cell.b?'bold ':''}${cell.sz||13}px Calibri, Carlito, Arial, sans-serif`;
+   let t=String(cell.v);while(t.length>1&&x.measureText(t).width>w-8)t=t.slice(0,-2)+'…';
+   const al=cell.al||'center';x.textAlign=al;x.fillText(t,al==='right'?X+w-6:al==='left'?X+6:X+w/2,Y+h/2+1)}}));
+ return cv}
+async function exportPNG(){const cv=drawPNG();const wn=isoWeek(addDays(week,1));
+ const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+ if(!(await saveFile(`Duty plan week ${wn}.png`,blob)))modal(`<h3>Duty plan image</h3><p class="muted">Downloads are not available here. Right-click or long-press the image to save or copy it.</p><img src="${cv.toDataURL('image/png')}" alt="Duty plan" style="width:100%;border:1px solid var(--line)"><div class="btns"><button data-x>Close</button></div>`)}
+
+const XLSXURL='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+const lib=()=>window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=XLSXURL;sc.onload=()=>ok(window.XLSX);sc.onerror=no;document.head.append(sc)});
+async function exportXLSX(){toast('Preparing Excel file…');let X;try{X=await lib()}catch(e){return toast('Could not load the Excel exporter. Check your connection and try again')}
+ const {R,M,last,wn}=grid(),{top}=covered(M),ws={},bd={style:'thin',color:{rgb:'000000'}};
+ const styleOf=(cell,ri)=>({font:{name:'Calibri',sz:cell.sz?cell.sz-2:11,bold:!!cell.b,color:{rgb:(cell.color||'#000000').replace('#','').toUpperCase()}},alignment:{horizontal:cell.al||'center',vertical:'center',wrapText:true},
+  ...(cell.fill?{fill:{patternType:'solid',fgColor:{rgb:cell.fill.replace('#','')}}}:{}),...(ri<=last?{border:{top:bd,bottom:bd,left:bd,right:bd}}:{})});
+ R.forEach((row,ri)=>row.cells.forEach((cell,ci)=>{ws[X.utils.encode_cell({r:ri,c:ci})]={v:cell.v??'',t:'s',s:styleOf(cell,ri)}}));
+ for(const m of M){const base=R[m.r].cells[m.c];for(let i=0;i<m.rs;i++)for(let j=0;j<m.cs;j++)if(i||j){const a=X.utils.encode_cell({r:m.r+i,c:m.c+j});ws[a].s=styleOf({...base,v:''},m.r+i)}}
+ ws['!ref']=X.utils.encode_range({s:{r:0,c:0},e:{r:R.length-1,c:8}});
+ ws['!merges']=M.map(m=>({s:{r:m.r,c:m.c},e:{r:m.r+m.rs-1,c:m.c+m.cs-1}}));
+ ws['!cols']=COLW.map(w=>({wpx:w}));ws['!rows']=R.map(r=>({hpx:r.h}));
+ const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,`Week ${wn}`);
+ const buf=X.write(wb,{bookType:'xlsx',type:'array'});
+ if(!(await saveFile(`Duty plan week ${wn}.xlsx`,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))))toast('Downloads are not available here. Use Copy table instead')}
+
+function tableHTML(){const {R,M,last}=grid(),{c,top}=covered(M);
+ return `<table style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt">${R.map((row,ri)=>`<tr style="height:${row.h}px">${row.cells.map((cell,ci)=>{if(c[ri+','+ci])return '';const m=top[ri+','+ci];
+  const st=[`text-align:${cell.al||'center'}`,'vertical-align:middle',`width:${COLW[ci]}px`,cell.b?'font-weight:bold':'',cell.fill?`background:${cell.fill.startsWith('#')?cell.fill:'#'+cell.fill}`:'',cell.color?`color:${cell.color}`:'',ri<=last?'border:1px solid #000':''].filter(Boolean).join(';');
+  return `<td${m?` rowspan="${m.rs}" colspan="${m.cs}"`:''} style="${st}">${esc(cell.v||'')}</td>`}).join('')}</tr>`).join('')}</table>`}
+function tsv(){const {R}=grid();return R.map(r=>r.cells.map(c=>String(c.v||'').replace(/[\t\n]/g,' ')).join('\t')).join('\n')}
+async function copy(){const html=tableHTML(),t=tsv();
+ try{if(window.ClipboardItem&&navigator.clipboard?.write){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([t],{type:'text/plain'})})]);return toast('Table copied with colours. Paste into Numbers, Excel or Word')}
+  await navigator.clipboard.writeText(t);toast('Table copied. Paste into Numbers or Excel')}
+ catch(e){modal(`<h3>Copy table</h3><p>Select all and copy, then paste into Numbers or Excel.</p><textarea readonly id="tx">${esc(t)}</textarea><div class="btns"><button data-x>Close</button></div>`,()=>{$('tx').select()})}}
+
+function clearMenu(){modal(`<h3>Clear data?</h3><p>This removes data saved in this browser. You can undo it until you close the page.</p><div class="btns"><button data-x>Cancel</button><button data-w>Clear this week</button><button class="danger" data-all>Clear everything</button></div>`,b=>{
+ b.querySelector('[data-w]').onclick=()=>{close();ask('Clear this week?',`All shifts, offs and leave from ${fmt(week)} to ${fmt(addDays(week,6))} will be removed. Doctors are kept.`,'Clear week',()=>commit(()=>weekKeys().forEach(k=>delete S.a[k])))};
+ b.querySelector('[data-all]').onclick=()=>{close();ask('Clear everything?','All doctors, every week\'s plan and your shift settings will be deleted from this browser.','Delete all',()=>{commit(()=>{S=blank()});armed=null;render();toast('All data cleared',{label:'Undo',fn:undo})})};
+})}
+
+/* ---- sample data ---- */
+function seed(){S=blank();S.sample=true;S.prep='Duty coordinator';
+ const names=['Dr. Amina Yusuf','Dr. Omar Haddad','Dr. Lena Park','Dr. Ravi Menon','Dr. Sofia Costa','Dr. James Okafor','Dr. Hana Ibrahim','Dr. Karim Nasser','Dr. Mei Tanaka','Dr. Yusuf Ali','Dr. Priya Shah','Dr. Ahmed Rashid'];
+ S.doctors=names.map((n,i)=>({id:'d'+i,name:n,color:PAL[i]}));
+ const ks=weekKeys();const load={},nights={};S.doctors.forEach(d=>{load[d.id]=0;nights[d.id]=0});
+ ks.forEach(k=>put(k,'l6','d11')); // annual leave all week
+ const need=[['n-icu',1],['m-ward',1],['m-er',1],['e-ward',1],['e-er',1]];
+ ks.slice(0,5).forEach(k=>{for(const [r,n] of need)for(let j=0;j<n;j++){const night=r.startsWith('n');
+  const c=S.doctors.filter(d=>!why(d.id,k,r)).sort((a,b)=>(night?nights[a.id]-nights[b.id]:0)||load[a.id]-load[b.id]||a.id.localeCompare(b.id));
+  if(!c.length)continue;const id=c[0].id;place(id,k,r);load[id]++;if(night)nights[id]++}});
+ save()}
+
+/* ---- events ---- */
+let drag=null,moved=false;
+document.addEventListener('pointerdown',e=>{if(e.button)return;const c=e.target.closest('.chip[data-doc]');if(!c||e.target.closest('.x'))return;
+ drag={id:c.dataset.doc,from:c.dataset.k?{k:c.dataset.k,r:c.dataset.r}:null,x:e.clientX,y:e.clientY,el:c,g:null,over:null}});
+addEventListener('pointermove',e=>{if(!drag)return;
+ if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+  drag.g=drag.el.cloneNode(true);drag.g.classList.add('ghost');drag.g.classList.remove('armed');drag.g.querySelector('.x')?.remove();document.body.append(drag.g);
+  document.body.classList.add('dragging');if(drag.from)document.body.classList.add('dragcell')}
+ e.preventDefault();drag.px=e.clientX;drag.py=e.clientY;drag.touch=e.pointerType!=='mouse';
+ drag.g.style.transform=drag.touch?`translate(${e.clientX-50}px,${e.clientY-70}px)`:`translate(${e.clientX-20}px,${e.clientY-18}px)`;
+ hit();if(!drag.raf)drag.raf=requestAnimationFrame(autoScroll)},{passive:false});
+function hit(){if(!drag)return;const t=document.elementFromPoint(drag.px,drag.py);let o=t&&t.closest('td[data-cell],aside[data-trash]');if(o&&o.tagName==='ASIDE'&&!drag.from)o=null;
+ if(o!==drag.over){drag.over?.classList.remove(drag.over.tagName==='ASIDE'?'drop':'over');o?.classList.add(o.tagName==='ASIDE'?'drop':'over');drag.over=o}}
+function autoScroll(){if(!drag||!drag.g)return;const {px,py}=drag,E=70;
+ const a=document.querySelector('aside').getBoundingClientRect(),top=a.top<=1&&a.bottom<innerHeight/2?a.bottom:0;
+ let dy=0;if(py>top&&py<top+E)dy=-Math.ceil((top+E-py)/5);else if(py>innerHeight-E)dy=Math.ceil((py-innerHeight+E)/5);
+ const sc=document.querySelector('section .scroll'),r=sc.getBoundingClientRect();let dx=0;
+ if(sc.scrollWidth>sc.clientWidth&&py>r.top&&py<r.bottom){if(px<r.left+E)dx=-Math.ceil((r.left+E-px)/5);else if(px>r.right-E)dx=Math.ceil((px-r.right+E)/5)}
+ if(dy)scrollBy(0,dy);if(dx)sc.scrollLeft+=dx;if(dx||dy)hit();
+ drag.raf=requestAnimationFrame(autoScroll)}
+function endDrag(ok){const d=drag;drag=null;if(d?.raf)cancelAnimationFrame(d.raf);if(!d||!d.g)return;moved=true;setTimeout(()=>moved=false,50);
+ d.g.remove();document.body.classList.remove('dragging','dragcell');d.over?.classList.remove('over','drop');if(!ok||!d.over)return;
+ if(d.over.tagName==='ASIDE'){commit(()=>rm(d.from.k,d.from.r,d.id));toast(`${dname(d.id)} removed`,{label:'Undo',fn:undo})}
+ else drop(d.id,d.from,d.over.dataset.k,d.over.dataset.r)}
+addEventListener('pointerup',()=>endDrag(true));addEventListener('pointercancel',()=>endDrag(false));
+
+document.addEventListener('click',e=>{if(moved)return;const t=e.target;
+ if(t.closest('[data-x]'))return close();
+ if(t===$('modal'))return close();
+ const x=t.closest('.x');if(x){const c=x.closest('.chip');commit(()=>rm(c.dataset.k,c.dataset.r,c.dataset.doc));return}
+ const ed=t.closest('[data-edit]');if(ed)return editDoc(ed.dataset.edit);
+ const sw=t.closest('[data-sw]');if(sw){pick=sw.dataset.sw;swatches();return}
+ const pc=t.closest('#docs .chip');if(pc){armed=armed===pc.dataset.doc?null:pc.dataset.doc;render();return}
+ const tab=t.closest('[data-tab]');if(tab){week=addDays(week,7*+tab.dataset.tab);render();return}
+ const cell=t.closest('td[data-cell]');if(cell&&armed&&!t.closest('.chip'))return drop(armed,null,cell.dataset.k,cell.dataset.r);
+ if(cell){document.querySelectorAll('td.sel').forEach(c=>c.classList.remove('sel'));sel={k:cell.dataset.k,r:cell.dataset.r,ref:cell.dataset.ref};if(ui.design==='excel'){cell.classList.add('sel');fbar(cell)}}});
+$('design').onchange=e=>{ui.design=e.target.value;applyUI();render()};$('mode').onchange=e=>{ui.mode=e.target.value;applyUI()};
+addEventListener('keydown',e=>{if(e.key==='Escape'){if($('modal').classList.contains('on'))close();else if(armed){armed=null;render()}}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();undo()}});
+document.addEventListener('input',e=>{if(e.target.id==='dcol'){pick=e.target.value;$('dsw').querySelectorAll('[data-sw]').forEach(b=>b.setAttribute('aria-pressed','false'))}
+ if(e.target.id==='org'){S.org=e.target.value;save()}if(e.target.dataset.rowname){const r=S.groups.flatMap(g=>g.rows).find(x=>x.id===e.target.dataset.rowname);if(r){r.name=e.target.value;save()}}if(e.target.id==='appr'){S.appr=e.target.value;save()}if(e.target.id==='prep'){S.prep=e.target.value;save()}});
+$('addf').addEventListener('submit',e=>{e.preventDefault();const n=$('dname').value.trim();if(!n)return toast('Type a name first');
+ if(S.doctors.some(d=>d.name.toLowerCase()===n.toLowerCase()))return toast(`${n} is already in the list`);
+ commit(()=>S.doctors.push({id:uid(),name:n,color:pick}));$('dname').value='';const used=new Set(S.doctors.map(d=>d.color));pick=PAL.find(c=>!used.has(c))||PAL[S.doctors.length%PAL.length];swatches();$('dname').focus()});
+$('addt').onclick=()=>{const a=document.querySelector('aside'),on=a.classList.toggle('adding');$('addt').setAttribute('aria-expanded',on);$('addt').textContent=on?'Close':'+ Add';if(on)$('dname').focus()};
+$('prev').onclick=()=>{week=addDays(week,-7);render()};$('next').onclick=()=>{week=addDays(week,7);render()};$('now').onclick=()=>{week=sunday(new Date());render()};
+$('undo').onclick=undo;$('fill').onclick=autoOffs;$('duty').onclick=dutyMenu;$('dup').onclick=dup;$('copy').onclick=copy;$('png').onclick=exportPNG;$('xlsx').onclick=exportXLSX;$('cfg').onclick=settings;$('clr').onclick=clearMenu;
+$('fresh').onclick=()=>ask('Start fresh?','The sample doctors and their shifts will be deleted from this browser.','Clear sample',()=>{commit(()=>{S=blank()});render()});
+
+applyUI();S=load();if(!S)seed();
+{const used=new Set(S.doctors.map(d=>d.color));pick=PAL.find(c=>!used.has(c))||PAL[0]}
+render();
+}
+</script>
+</body>
+</html>
