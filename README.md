@@ -17,5 +17,5 @@ Everything is saved in the browser's local storage on that device only. Clearing
 
 ## GitHub Pages
 
-Pages serves `index.html` from the root of `main`. `.nojekyll` turns off Jekyll processing.
-To switch it on: Settings → Pages → Build and deployment → Source: **Deploy from a branch**, Branch: **main**, folder **/ (root)**.
+The workflow in `.github/workflows/pages.yml` deploys the site on every push to `main`.
+In Settings → Pages → Build and deployment, Source should be **GitHub Actions**. `.nojekyll` turns off Jekyll processing.
