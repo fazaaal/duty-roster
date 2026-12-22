@@ -1,8 +1,8 @@
-# work-timetable
+# duty-roster
 
 Weekly duty plan editor for medical officers. It's a single page (`index.html`) with no build step.
 
-Live site: https://fazaaal.github.io/work-timetable/
+Live site: https://fazaaal.github.io/duty-roster/
 
 ## Features
 
